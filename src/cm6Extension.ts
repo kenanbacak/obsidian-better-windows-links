@@ -10,6 +10,10 @@ import {
 } from "@codemirror/view";
 import { detectWindowsPaths } from "./pathDetector";
 
+const COMMONMARK_ESCAPABLE_PUNCTUATION = new Set(
+	Array.from("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"),
+);
+
 export interface WindowsLinksEditorExtensionOptions {
 	showPathIcon?: boolean;
 }
@@ -134,18 +138,29 @@ export function buildWindowsLinksDecorations(
 							}).range(matchFrom, matchTo),
 						);
 
-						// Restore the leading \\ visually in Live Preview when Obsidian's
-						// Markdown escape hider collapses the first backslash.
-						if (match.kind === "unc" && !match.rawMatch.startsWith("[")) {
-							const uncRelIndex = match.rawMatch.indexOf("\\\\");
-							if (uncRelIndex >= 0) {
-								const uncPos = matchFrom + uncRelIndex;
-								if (!selectionOverlapsRange(view, uncPos, uncPos + 2)) {
-									decorations.push(
-										Decoration.mark({
-											class: "windows-links-unc-prefix",
-										}).range(uncPos + 1, uncPos + 2),
-									);
+						// Restore backslashes hidden by Obsidian's Live Preview Markdown escape hider
+						// (e.g., leading \\ in UNC paths or \[ / \_ / \. inside local and UNC paths).
+						if (!match.rawMatch.startsWith("[")) {
+							const contentStart = match.isQuoted || match.isAngleBracketed ? 1 : 0;
+							const contentEnd =
+								match.isQuoted || match.isAngleBracketed
+									? match.rawMatch.length - 1
+									: match.rawMatch.length;
+
+							for (let i = contentStart; i + 1 < contentEnd; i++) {
+								if (
+									match.rawMatch[i] === "\\" &&
+									COMMONMARK_ESCAPABLE_PUNCTUATION.has(match.rawMatch[i + 1])
+								) {
+									const escPos = matchFrom + i;
+									if (!selectionOverlapsRange(view, escPos, escPos + 2)) {
+										decorations.push(
+											Decoration.mark({
+												class: "windows-links-escaped-backslash",
+											}).range(escPos + 1, escPos + 2),
+										);
+									}
+									i++;
 								}
 							}
 						}

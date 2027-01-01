@@ -141,4 +141,43 @@ describe("buildWindowsLinksDecorations", () => {
 		expect(secondWidget.toDOM(view).getAttribute("data-win-path-id")).toBe("1:18");
 		expect(firstWidget.eq(secondWidget)).toBe(false);
 	});
+
+	it("restores escaped backslash before bracketed segments when cursor is away and omits it when overlapping", () => {
+		const rawPath = "C:\\xxx\\Export\\2026-12-29 [LR]\\[001] IMG_M10 Mark III_10779.tif";
+		const doc = `<${rawPath}>`;
+		const bracketSlashIdx = doc.indexOf("\\[001]");
+
+		const awayView = createMockView(doc, doc.length);
+		const awayMarks = collectDecorations(awayView).filter(
+			(d) => d.value.spec.class === "windows-links-escaped-backslash",
+		);
+		expect(awayMarks).toHaveLength(1);
+		expect(awayMarks[0].from).toBe(bracketSlashIdx + 1);
+		expect(awayMarks[0].to).toBe(bracketSlashIdx + 2);
+
+		const overlappingView = createMockView(doc, bracketSlashIdx + 1);
+		const overlappingMarks = collectDecorations(overlappingView).filter(
+			(d) => d.value.spec.class === "windows-links-escaped-backslash",
+		);
+		expect(overlappingMarks).toHaveLength(0);
+	});
+
+	it("restores both leading UNC backslash and bracketed backslash in UNC paths, but skips Markdown links", () => {
+		const uncDoc = "<\\\\localhost\\c$\\dev\\2026 [LR]\\[001] sample.txt>";
+		const uncView = createMockView(uncDoc, uncDoc.length);
+		const uncMarks = collectDecorations(uncView).filter(
+			(d) => d.value.spec.class === "windows-links-escaped-backslash",
+		);
+		expect(uncMarks.map((m) => [m.from, m.to])).toEqual([
+			[2, 3],
+			[uncDoc.indexOf("\\[001]") + 1, uncDoc.indexOf("\\[001]") + 2],
+		]);
+
+		const mdDoc = "[Label](<C:\\Export\\[001]\\img.tif>)";
+		const mdView = createMockView(mdDoc, mdDoc.length);
+		const mdMarks = collectDecorations(mdView).filter(
+			(d) => d.value.spec.class === "windows-links-escaped-backslash",
+		);
+		expect(mdMarks).toHaveLength(0);
+	});
 });

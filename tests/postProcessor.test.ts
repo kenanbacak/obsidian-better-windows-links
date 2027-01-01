@@ -154,4 +154,54 @@ describe("processReadingViewLinks", () => {
 		expect(links[0].dataset.winPath).toBe(rawPath);
 		expect(links[0].textContent).toBe(`<${rawPath}>`);
 	});
+
+	it("restores CommonMark-stripped backslash before [ in local angle-bracketed paths", () => {
+		const rawPath = "C:\\xxx\\Export\\2026-12-29 [LR]\\[001] IMG_M10 Mark III_10779.tif";
+		const strippedPath = "C:\\xxx\\Export\\2026-12-29 [LR][001] IMG_M10 Mark III_10779.tif";
+		const root = new FakeElement("div");
+		root.createEl("p").appendText(`<${strippedPath}>`);
+
+		processReadingViewLinks(root.asHtmlElement(), createContext(`<${rawPath}>`));
+
+		const links = root.querySelectorAll("a");
+		expect(links).toHaveLength(1);
+		expect(links[0].dataset.winPath).toBe(rawPath);
+		expect(links[0].textContent).toBe(`<${rawPath}>`);
+	});
+
+	it("restores both leading \\\\ and stripped \\[ in UNC paths", () => {
+		const rawPath = "\\\\localhost\\c$\\dev\\2026 [LR]\\[001] sample.txt";
+		const strippedPath = "\\localhost\\c$\\dev\\2026 [LR][001] sample.txt";
+		const root = new FakeElement("div");
+		root.createEl("p").appendText(`<${strippedPath}>`);
+
+		processReadingViewLinks(root.asHtmlElement(), createContext(`<${rawPath}>`));
+
+		const links = root.querySelectorAll("a");
+		expect(links).toHaveLength(1);
+		expect(links[0].dataset.winPath).toBe(rawPath);
+		expect(links[0].textContent).toBe(`<${rawPath}>`);
+	});
+
+	it("restores stripped \\[ on existing Markdown anchor winPath without altering link label", () => {
+		const rawPath = "C:\\Export\\2026 [LR]\\[001] img.tif";
+		const strippedPath = "C:\\Export\\2026 [LR][001] img.tif";
+		const root = new FakeElement("div");
+		const p = root.createEl("p");
+		p.createEl("a", {
+			cls: "external-link",
+			href: strippedPath,
+			text: "Photos",
+		});
+
+		processReadingViewLinks(
+			root.asHtmlElement(),
+			createContext(`[Photos](<${rawPath}>)`),
+		);
+
+		const anchors = root.querySelectorAll("a");
+		expect(anchors).toHaveLength(1);
+		expect(anchors[0].dataset.winPath).toBe(rawPath);
+		expect(anchors[0].textContent).toBe("Photos");
+	});
 });

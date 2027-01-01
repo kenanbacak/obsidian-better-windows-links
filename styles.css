@@ -14,7 +14,7 @@ a.windows-links-path:hover,
 	text-decoration: var(--link-external-decoration-hover, var(--link-decoration-hover));
 }
 
-.is-live-preview .windows-links-unc-prefix::before {
+.is-live-preview .windows-links-escaped-backslash::before {
 	content: "\\";
 }
 
