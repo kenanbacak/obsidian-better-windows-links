@@ -1,3 +1,4 @@
+import type { Extension } from "@codemirror/state";
 import { MarkdownView, Plugin } from "obsidian";
 import { createWindowsLinksEditorExtension } from "./cm6Extension";
 import { openWindowsPath, showPathContextMenu } from "./opener";
@@ -9,15 +10,17 @@ const HIDE_DELIMITERS_BODY_CLASS = "windows-links-hide-delimiters";
 
 export default class WindowsLinksPlugin extends Plugin {
 	settings: WindowsLinksSettings = { ...DEFAULT_SETTINGS };
+	private readonly editorExtensions: Extension[] = [];
 	private isUnloading = false;
 
 	async onload(): Promise<void> {
 		this.isUnloading = false;
 		await this.loadSettings();
 		this.syncBodyClasses();
+		this.syncEditorExtensions();
 
 		this.addSettingTab(new WindowsLinksSettingTab(this.app, this));
-		this.registerEditorExtension(createWindowsLinksEditorExtension());
+		this.registerEditorExtension(this.editorExtensions);
 		this.registerMarkdownPostProcessor((el, ctx) => {
 			if (!this.isUnloading) {
 				processReadingViewLinks(el, ctx);
@@ -69,6 +72,17 @@ export default class WindowsLinksPlugin extends Plugin {
 	async saveSettings(): Promise<void> {
 		await this.saveData(this.settings);
 		this.syncBodyClasses();
+		this.syncEditorExtensions();
+		this.app.workspace.updateOptions();
+	}
+
+	private syncEditorExtensions(): void {
+		this.editorExtensions.length = 0;
+		this.editorExtensions.push(
+			createWindowsLinksEditorExtension({
+				showPathIcon: this.settings.showFolderIcon,
+			}),
+		);
 	}
 
 	private syncBodyClasses(): void {
@@ -83,7 +97,7 @@ export default class WindowsLinksPlugin extends Plugin {
 		if (!(evt.target instanceof HTMLElement)) {
 			return null;
 		}
-		return evt.target.closest<HTMLElement>(".windows-links-path");
+		return evt.target.closest<HTMLElement>(".windows-links-path, .windows-links-icon");
 	}
 
 	private handlePathClick(evt: MouseEvent): void {

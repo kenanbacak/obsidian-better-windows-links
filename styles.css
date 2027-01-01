@@ -1,10 +1,15 @@
-.windows-links-path {
+.windows-links-path,
+.markdown-source-view.mod-cm6 .cm-content .cm-line .windows-links-path,
+.markdown-source-view.mod-cm6 .cm-content .cm-line .windows-links-path span {
 	color: var(--link-external-color, var(--link-color));
 	text-decoration: var(--link-external-decoration, var(--link-decoration));
+	opacity: 1;
 	cursor: pointer;
 }
 
-.windows-links-path:hover {
+a.windows-links-path:hover,
+.markdown-source-view.mod-cm6 .cm-content .cm-line .windows-links-path.windows-links-hovered,
+.markdown-source-view.mod-cm6 .cm-content .cm-line .windows-links-path.windows-links-hovered span {
 	color: var(--link-external-color-hover, var(--link-color-hover));
 	text-decoration: var(--link-external-decoration-hover, var(--link-decoration-hover));
 }
@@ -17,7 +22,13 @@
 	display: none;
 }
 
-.windows-links-show-icons .windows-links-path::before {
+.windows-links-icon {
+	display: none;
+	cursor: pointer;
+}
+
+.windows-links-show-icons a.windows-links-path::before,
+.windows-links-show-icons .windows-links-icon {
 	content: "";
 	display: inline-block;
 	width: 0.9em;

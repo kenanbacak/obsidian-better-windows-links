@@ -343,6 +343,7 @@ export function installFakeDomGlobals(): void {
 	};
 	g.document = {
 		body: new FakeElement("body"),
+		createElement: (tag: string): FakeElement => new FakeElement(tag),
 		createTreeWalker: (root: FakeNode, whatToShow: number): FakeTreeWalker =>
 			new FakeTreeWalker(root, whatToShow),
 	};
