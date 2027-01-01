@@ -13,8 +13,14 @@ import { mockState, Setting } from "./mocks/obsidian";
 
 const { mockExecFile, mockStat, mockAccess } = vi.hoisted(() => ({
 	mockExecFile: vi.fn(
-		(_file: string, _args: string[], cb?: (error: Error | null) => void) => {
-			if (cb) {
+		(
+			_file: string,
+			_args: string[],
+			optionsOrCb?: unknown,
+			maybeCb?: (error: Error | null) => void,
+		) => {
+			const cb = typeof optionsOrCb === "function" ? optionsOrCb : maybeCb;
+			if (typeof cb === "function") {
 				cb(null);
 			}
 		},
@@ -212,7 +218,8 @@ describe("opener", () => {
 			expect(shell.openPath).not.toHaveBeenCalled();
 			expect(mockExecFile).toHaveBeenCalledWith(
 				"explorer.exe",
-				["/select,C:\\Temp\\tool.bat"],
+				['/select,"C:\\Temp\\tool.bat"'],
+				{ windowsVerbatimArguments: true },
 				expect.any(Function),
 			);
 		});
@@ -259,13 +266,78 @@ describe("opener", () => {
 	});
 
 	describe("revealWindowsPathInExplorer", () => {
-		it("launches explorer.exe /select,path when target is accessible", async () => {
+		it("launches explorer.exe /select,\"path\" when target is accessible", async () => {
 			await revealWindowsPathInExplorer("C:\\Docs\\notes.txt", createContext());
 
 			expect(mockAccess).toHaveBeenCalledWith("C:\\Docs\\notes.txt");
 			expect(mockExecFile).toHaveBeenCalledWith(
 				"explorer.exe",
-				["/select,C:\\Docs\\notes.txt"],
+				['/select,"C:\\Docs\\notes.txt"'],
+				{ windowsVerbatimArguments: true },
+				expect.any(Function),
+			);
+		});
+
+		it("quotes only the path and uses windowsVerbatimArguments for paths containing spaces", async () => {
+			const ctx = createContext();
+
+			await revealWindowsPathInExplorer(
+				"C:\\My Folder\\Sub Folder\\test file.txt",
+				ctx,
+			);
+			await revealWindowsPathInExplorer(
+				"C:\\Ornek Klasor (Boşluklu)\\Test Dosyası 2026.txt",
+				ctx,
+			);
+
+			expect(mockExecFile).toHaveBeenNthCalledWith(
+				1,
+				"explorer.exe",
+				['/select,"C:\\My Folder\\Sub Folder\\test file.txt"'],
+				{ windowsVerbatimArguments: true },
+				expect.any(Function),
+			);
+			expect(mockExecFile).toHaveBeenNthCalledWith(
+				2,
+				"explorer.exe",
+				['/select,"C:\\Ornek Klasor (Boşluklu)\\Test Dosyası 2026.txt"'],
+				{ windowsVerbatimArguments: true },
+				expect.any(Function),
+			);
+		});
+
+		it("strips trailing backslashes on folders with spaces before closing quotes", async () => {
+			await revealWindowsPathInExplorer("C:\\My Folder\\", createContext());
+
+			expect(mockExecFile).toHaveBeenCalledWith(
+				"explorer.exe",
+				['/select,"C:\\My Folder"'],
+				{ windowsVerbatimArguments: true },
+				expect.any(Function),
+			);
+		});
+
+		it("quotes UNC paths containing spaces with windowsVerbatimArguments", async () => {
+			await revealWindowsPathInExplorer(
+				"\\\\fileserver\\Shared Folder\\report 2026.pdf",
+				createContext(),
+			);
+
+			expect(mockExecFile).toHaveBeenCalledWith(
+				"explorer.exe",
+				['/select,"\\\\fileserver\\Shared Folder\\report 2026.pdf"'],
+				{ windowsVerbatimArguments: true },
+				expect.any(Function),
+			);
+		});
+
+		it("keeps drive root paths unquoted so the trailing backslash cannot escape quotes", async () => {
+			await revealWindowsPathInExplorer("C:\\", createContext());
+
+			expect(mockExecFile).toHaveBeenCalledWith(
+				"explorer.exe",
+				["/select,C:\\"],
+				{ windowsVerbatimArguments: true },
 				expect.any(Function),
 			);
 		});

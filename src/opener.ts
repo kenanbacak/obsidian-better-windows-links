@@ -1,4 +1,4 @@
-import { execFile } from "child_process";
+import { execFile, ExecFileOptions } from "child_process";
 import { shell } from "electron";
 import { promises as fsPromises } from "fs";
 import { App, Menu, Modal, Notice, Platform, Setting } from "obsidian";
@@ -120,11 +120,26 @@ async function isDirectoryPath(targetPath: string): Promise<boolean> {
 	}
 }
 
-function launchExplorer(args: string[]): void {
-	execFile("explorer.exe", args, () => {
+const DRIVE_ROOT_PATTERN = /^[a-zA-Z]:\\+$/;
+
+function formatExplorerSelectArg(targetPath: string): string {
+	if (DRIVE_ROOT_PATTERN.test(targetPath)) {
+		return `/select,${targetPath.slice(0, 2)}\\`;
+	}
+	const cleaned = targetPath.replace(/\\+$/, "");
+	return `/select,"${cleaned}"`;
+}
+
+function launchExplorer(args: string[], options?: ExecFileOptions): void {
+	const onExit = (): void => {
 		// explorer.exe frequently exits with code 1 when delegating to an existing
 		// Explorer instance, so non-zero exit codes do not indicate failure.
-	});
+	};
+	if (options) {
+		execFile("explorer.exe", args, options, onExit);
+		return;
+	}
+	execFile("explorer.exe", args, onExit);
 }
 
 async function confirmUncAccessIfNeeded(
@@ -165,7 +180,12 @@ async function revealValidatedPath(
 	// explorer.exe parses commas in command-line arguments as parameter separators;
 	// fall back to Electron's showItemInFolder when the path contains a comma.
 	if (Platform.isWin && !targetPath.includes(",")) {
-		launchExplorer([`/select,${targetPath}`]);
+		// explorer.exe requires /select, to stay unquoted while quoting only the path;
+		// windowsVerbatimArguments prevents libuv from wrapping the whole argument in quotes
+		// when the path contains spaces.
+		launchExplorer([formatExplorerSelectArg(targetPath)], {
+			windowsVerbatimArguments: true,
+		});
 		return;
 	}
 
